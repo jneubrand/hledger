@@ -491,7 +491,7 @@ compoundBalanceReportAsSpreadsheetParts fmt accountLabel ropts specs cbr =
       Spr.headerCell accountLabel :
       case layout_ ropts of
           LayoutTidy -> map Spr.headerCell tidyColumnLabels
-          LayoutBare -> [Spr.headerCell "Commodity"]
+          LayoutBare -> [Spr.headerCell ""]
           _ -> []
     -- A period heading links to the register for that period; its text
     -- is the period's end date in a historical report.

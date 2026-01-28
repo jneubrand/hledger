@@ -980,7 +980,7 @@ budgetReportAsTable ropts@ReportOpts{..} (PeriodicReport spans items totrow) =
         in
           (flip (concatTables SingleLine) $ Table rowhdrs colhdrs totalrows)  -- XXX ?
 
-    colheadings = [trc "column heading" "Commodity" | layout_ == LayoutBare]
+    colheadings = [trc "column heading" "" | layout_ == LayoutBare]
                   ++ (if not summary_only_ then map (reportPeriodName ropts spans) spans else [])
                   ++ ["  " <> trc "column heading" "Total" | row_total_]
                   ++ [trc "column heading" "Average" | average_]
