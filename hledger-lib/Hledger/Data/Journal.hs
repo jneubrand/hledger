@@ -235,6 +235,7 @@ journalDbg j@Journal{..} = chomp $ unlines $
   ,"jparseparentaccounts: "      <> shw jparseparentaccounts
   ,"jparsealiases: "             <> shw jparsealiases
   ,"jparseoptaliases: "          <> shw jparseoptaliases
+  ,"jparsedefaultaccount: "      <> shw jparsedefaultaccount
   -- ,"jparsetimeclockentries: " <> shw jparsetimeclockentries
   ,"jparseincludefilestack: "    <> shw jparseincludefilestack
   ,"jdeclaredpayees: "           <> shw jdeclaredpayees
@@ -297,6 +298,7 @@ journalConcat j1 j2 =
     ,jparseparentaccounts       = jparseparentaccounts       j2
     ,jparsealiases              = jparsealiases              j2
     ,jparseoptaliases           = jparseoptaliases           j2
+    ,jparsedefaultaccount       = jparsedefaultaccount       j2
     -- ,jparsetransactioncount     = jparsetransactioncount     j1 +  jparsetransactioncount     j2
     ,jparsetimeclockentries     = jparsetimeclockentries     j1 <> jparsetimeclockentries     j2
     ,jparseincludefilestack     = jparseincludefilestack j2
@@ -390,6 +392,7 @@ nulljournal = Journal {
   ,jparseparentaccounts       = []
   ,jparsealiases              = []
   ,jparseoptaliases           = []
+  ,jparsedefaultaccount       = Nothing
   -- ,jparsetransactioncount     = 0
   ,jparsetimeclockentries     = []
   ,jparseincludefilestack     = []

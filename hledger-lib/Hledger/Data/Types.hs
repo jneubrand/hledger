@@ -732,6 +732,7 @@ data Journal = Journal {
   ,jparseoptaliases         :: [AccountAlias]                         -- ^ the account name aliases from --alias options, in command line order.
                                                                       --   These are applied to full account names, after a parent account is added; and end aliases does not clear them.
                                                                       --   Hence they are kept separate from jparsealiases. See Hledger.Read.Common.accountNameApplyModifiers.
+  ,jparsedefaultaccount     :: Maybe AccountName                      -- ^ the account, if any, that transactions will be auto-balanced with (modified via bucket directive)
   -- ,jparsetransactioncount :: Integer                               -- ^ the current count of transactions parsed so far (only journal format txns, currently)
   ,jparsetimeclockentries   :: [TimeclockEntry]                       -- ^ timeclock sessions which have not been clocked out
   ,jparseincludefilestack   :: [(FilePath, FilePath)]                 -- ^ (absolute path, canonical path) of included files, most recent first

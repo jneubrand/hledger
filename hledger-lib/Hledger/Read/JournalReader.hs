@@ -799,10 +799,10 @@ commodityaliasesp off sym tags = do
         <|> (simpleamountp MultiplierAmount <* spaces <* eof)
 
 -- More Ledger directives, ignore for now:
--- apply fixed, apply tag, bucket, A, capture, check, define, expr
+-- apply fixed, apply tag, A, capture, check, define, expr
 -- (Ledger's assert directive is not supported; hledger's assert directive is different, see assertdirectivep.)
 applyfixeddirectivep, endapplyfixeddirectivep, applytagdirectivep, endapplytagdirectivep,
-  bucketdirectivep, capturedirectivep, checkdirectivep,
+  capturedirectivep, checkdirectivep,
   definedirectivep, exprdirectivep, valuedirectivep,
   evaldirectivep, pythondirectivep, commandlineflagdirectivep
   :: JournalParser m ()
@@ -810,8 +810,6 @@ applyfixeddirectivep    = do string "apply fixed" >> lift restofline >> return (
 endapplyfixeddirectivep = do string "end apply fixed" >> lift restofline >> return ()
 applytagdirectivep      = do string "apply tag" >> lift restofline >> return ()
 endapplytagdirectivep   = do string "end apply tag" >> lift restofline >> return ()
-
-bucketdirectivep        = do string "A " <|> string "bucket " >> lift restofline >> return ()
 capturedirectivep       = do string "capture" >> lift restofline >> return ()
 checkdirectivep         = do string "check"   >> lift restofline >> return ()
 definedirectivep        = do string "define"  >> lift restofline >> return ()
@@ -999,6 +997,13 @@ decimalmarkdirectivep = do
   lift restofline
   return ()
 
+bucketdirectivep :: JournalParser m ()
+bucketdirectivep = do
+  keywordp "bucket" <?> "bucket directive"
+  lift (skipMany spacenonewline)
+  acct <- modifiedaccountnamep True
+  setDefaultAccount (Just acct)
+
 --- *** transactions
 
 -- | Parse a transaction modifier (auto postings) rule.
@@ -1184,10 +1189,22 @@ transactionp = do
   (comment, tags) <- lift transactioncommentp
   let year = first3 $ toGregorian date
   postings <- postingsp (Just year)
+  acc <- getDefaultAccount
+  let postingsBucketed = (
+        postings ++ [posting { pdate=Nothing
+                             , pdate2=Nothing
+                             , pstatus=Unmarked
+                             , paccount=fromJust acc
+                             , pamount=missingmixedamt
+                             , pcomment=""
+                             , preal=RealPosting
+                             , ptags=[]
+                             , pbalanceassertion=Nothing
+                             } | all hasAmount postings && isJust acc && length postings == 1])
   endpos <- getSourcePos'
   let sourcepos = (startpos, endpos)
   return $ txnTieKnot $ transactionRoundCalculatedAmounts $
-    Transaction 0 "" sourcepos date edate status code description comment tags postings
+    Transaction 0 "" sourcepos date edate status code description comment tags postingsBucketed
 
 --- *** fast path
 
@@ -1432,10 +1449,24 @@ fasttransactionp = do
       -- so updating the input and the offset is all that is needed
       updateParserState $ \st -> st{stateInput = T.drop consumed s, stateOffset = stateOffset st + consumed}
       endpos <- getSourcePos'
+
+      acc <- getDefaultAccount
+      let psBucketed = (
+            ps ++ [posting { pdate=Nothing
+                           , pdate2=Nothing
+                           , pstatus=Unmarked
+                           , paccount=fromJust acc
+                           , pamount=missingmixedamt
+                           , pcomment=""
+                           , preal=RealPosting
+                           , ptags=[]
+                           , pbalanceassertion=Nothing
+                           } | all hasAmount ps && isJust acc && length ps == 1])
+
       -- the same value transactionp builds; the index and preceding comment are filled in
       -- later, as for any transaction
       return $ Right $ txnTieKnot $ Transaction 0 "" (startpos, endpos) (stDate stxn) (stDate2 stxn) (stStatus stxn) (stCode stxn)
-        (stDescription stxn) (stComment stxn) (stTags stxn) ps
+        (stDescription stxn) (stComment stxn) (stTags stxn) psBucketed
   where
     internPosting startpos sp = do
       acct' <- shareText $ spAccount sp
@@ -2199,6 +2230,38 @@ tests_JournalReader = testGroup "JournalReader" [
         (length . tpostings)
         2
 
+    ,testCase "unbalanced simple transaction within bucketed context" $ do
+      ep <- parseWithState nulljournal{jparsedefaultaccount=Just "b"} transactionp
+        (T.unlines
+          ["2009/1/1 x"
+          ," a  -1"
+          ])
+      assertRight ep
+      let (Right x) = ep
+      length (tpostings x) @?= 2
+      (tpostings x !! 1) @?= nullposting{paccount="b", pamount=missingmixedamt}
+
+    ,testCase "unbalanced multi-leg transaction within bucketed context: not auto-balanced" $ do
+      ep <- parseWithState nulljournal{jparsedefaultaccount=Just "b"} transactionp
+        (T.unlines
+          ["2009/1/1 x"
+          ," a  -2"
+          ," c  1"
+          ])
+      assertRight ep
+      let (Right x) = ep
+      length (tpostings x) @?= 2
+
+    ,testCase "self-balancing transaction within bucketed context" $ do
+      ep <- parseWithState nulljournal{jparsedefaultaccount=Just "b"} transactionp
+        (T.unlines
+          ["2009/1/1 x"
+          ," a  -2"
+          ," c"
+          ])
+      assertRight ep
+      let (Right x) = ep
+      length (tpostings x) @?= 2
     ]
 
   ,let amts = map (\p -> (map (\a -> (aquantity a, asprecision $ astyle a)) $ amountsRaw $ pamount p, postingHasTag roundedPostingTagName p))
@@ -2319,6 +2382,12 @@ tests_JournalReader = testGroup "JournalReader" [
 
   ,testGroup "journalp" [
     testCase "empty file" $ assertParseEqE (journalp definputopts) "" nulljournal
+    ]
+
+  ,testGroup "bucketdirectivep" [
+    testCase "affects state"   $ assertParseStateOn bucketdirectivep "bucket a:b"
+        jparsedefaultaccount
+        (Just "a:b")
     ]
 
    -- these are defined here rather than in Common so they can use journalp

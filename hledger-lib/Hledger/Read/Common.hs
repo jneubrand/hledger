@@ -50,6 +50,8 @@ module Hledger.Read.Common (
   setYear,
   getYear,
   getSourcePos',
+  setDefaultAccount,
+  getDefaultAccount,
   setDefaultCommodityAndStyle,
   getDefaultCommodityAndStyle,
   getDefaultAmountStyle,
@@ -740,6 +742,12 @@ getSourcePos' = do
   s <- getInput
   modify' $ \j -> j{jparsepos = Just $ ParsePos pos o s}
   return pos
+
+setDefaultAccount :: MonadState Journal m => Maybe AccountName -> m ()
+setDefaultAccount a = modify' (\j -> j{jparsedefaultaccount=a})
+
+getDefaultAccount :: JournalParser m (Maybe AccountName)
+getDefaultAccount = jparsedefaultaccount `fmap` get
 
 addAccountAlias :: MonadState Journal m => AccountAlias -> m ()
 addAccountAlias a = modify' (\(j@Journal{..}) -> j{jparsealiases=a:jparsealiases})
